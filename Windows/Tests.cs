@@ -53,6 +53,7 @@ namespace OneFetch {
                         }));
                         Require(Directory.GetFiles(temp).Length==3,"three distinct downloads");
                     }).GetAwaiter().GetResult();
+                    panel.RecordCheck();
                     Require(panel.Updates==0,"current");
                     Render(panel,false,"windows"); Render(panel,true,"windows-orb");
                     items[1].Installed="3.20.1";Require(panel.Updates==1,"badge value");

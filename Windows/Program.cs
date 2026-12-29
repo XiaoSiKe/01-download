@@ -58,6 +58,7 @@ namespace OneFetch {
         const string PositionKey=@"Software\01Player\OneFetch";
         bool compact=true, busy, critical, hasChecked, isUpdating, quitting, scheduledOnly, checkPending;
         double right, top;
+        readonly DispatcherTimer backupTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
         DateTime last;
         string result, scheduleWarning;
         Point down;
@@ -75,7 +76,14 @@ namespace OneFetch {
             new TextBlock {Text=text,Foreground=foreground,FontSize=size,FontWeight=strong?FontWeights.SemiBold:FontWeights.Normal,
                 TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center};
         static void Place(Canvas parent,FrameworkElement v,double x,double y,double w,double h) {
+            if(v is TextBlock) v=new Border { Child=v };
             v.Width=w; v.Height=h; Canvas.SetLeft(v,x);Canvas.SetTop(v,y);parent.Children.Add(v);
+        }
+        static System.Windows.Shapes.Path LineIcon(string path, double size) {
+            return new System.Windows.Shapes.Path { Data=Geometry.Parse(path), Stroke=Brushes.White,
+                Width=size,Height=size,StrokeThickness=1.3,Stretch=Stretch.Uniform,
+                StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,
+                StrokeLineJoin=PenLineJoin.Round,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center };
         }
         Image Logo()=>new Image {Source=mark,Stretch=Stretch.Uniform};
         Button Key(string text,string help,Action action,bool main=false,bool flat=false) {
@@ -133,7 +141,14 @@ namespace OneFetch {
                 try { schedule.Register(schedule.Time,schedule.Enabled); }
                 catch { scheduleWarning="系统未登记定时任务，点击时间重试"; }
             }
+            backupTimer.Tick+=BackupTick;
+            backupTimer.Start();
             Check(scheduled);
+        }
+        void BackupTick(object sender,EventArgs args) {
+            var now=DateTime.Now;
+            if(schedule.Enabled && scheduleWarning!=null && (now-last).TotalMinutes>1 &&
+               now.ToString("HH:mm",System.Globalization.CultureInfo.InvariantCulture)==schedule.Time)Check(true);
         }
         void Position() {
             var area=SystemParameters.WorkArea;
@@ -200,7 +215,8 @@ namespace OneFetch {
                 Place(canvas,strip,0,0,244,46);Drag(strip,false);
                 Place(strip,Logo(),20,18,22,22);Place(strip,Label(NameText,14.5,white,true),49,12,174,32);
                 Place(canvas,Key("↻","检查更新",()=>Check(false),false,true),254,14,28,28);
-                var folder=Key("\uE8B7","下载目录",Files,false,true);folder.FontFamily=new FontFamily("Segoe MDL2 Assets");
+                var folder=Key("","打开下载目录",Files,false,true);
+                folder.Content=LineIcon("M1,4 Q1,3 2,3 H6 L8,5 H16 Q17,5 17,6 V14 Q17,15 16,15 H2 Q1,15 1,14 Z M1,7 H17",15);
                 Place(canvas,folder,286,14,28,28);
                 Place(canvas,Key("—","收起为悬浮图标",()=>ShowPanel(true),false,true),323,14,27,28);
                 Place(canvas,Key("✕","退出",Quit,false,true),354,14,27,28);
@@ -213,8 +229,13 @@ namespace OneFetch {
                 for(int i=0;i<3;i++) {
                     var p=Items[i];int y=132+i*50;
                     if(i>0)Place(canvas,new Border{Background=Gray(51)},32,y,334,1);
-                    var glyph=Card(37,8,64);var g=Label(new[]{"↯","✳","◎"}[i],18,white);
-                    g.TextAlignment=TextAlignment.Center;glyph.Child=g;Place(canvas,glyph,32,y+11,28,28);
+                    var glyph=Card(37,8,64);
+                    glyph.Child=LineIcon(new[]{
+                      "M10 1 A9 9 0 1 0 10 19 A9 9 0 1 0 10 1 M10 1 C3 6 3 14 10 19 C17 14 17 6 10 1 M1 10 H19",
+                      "M3 6 H18 L14 2 M17 14 H2 L6 18",
+                      "M5 2 H15 Q19 2 19 6 V11 Q19 15 15 15 H9 L4 19 V15 Q1 15 1 11 V6 Q1 2 5 2 Z M6 7 H14 M6 10 H11"
+                    }[i],16);
+                    Place(canvas,glyph,32,y+11,28,28);
                     Place(canvas,Label(p.Name,14,white,true),70,y,105,49);
                     versions[i]=Label("",12,muted);versions[i].FontFamily=new FontFamily("Consolas");
                     versions[i].TextAlignment=TextAlignment.Right;
@@ -275,6 +296,9 @@ namespace OneFetch {
             catch { scheduleWarning="未能保存，请检查 Windows 任务计划程序"; }
             LayoutPanel(false);
         }
+        #if VERIFY
+        internal void RecordCheck() { last=DateTime.Now;hasChecked=true; }
+        #endif
         void Paint() {
             tray.Text=NameText+(Updates>0?" · "+Updates+" 款可更新":"");
             if(compact)return;
