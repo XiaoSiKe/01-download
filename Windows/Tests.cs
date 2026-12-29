@@ -38,6 +38,8 @@ namespace OneFetch {
                     Task.Run(async ()=> {
                         foreach(var p in items) {
                             Console.WriteLine("Checking "+p.Name);
+                            var detected=p.LocalVersion();
+                            Console.WriteLine(detected==null ? "No local copy":"Local copy detected");
                             p.Latest=await Package.Lookup(p,token);
                             Console.WriteLine("Official version "+p.Latest.Version);
                             p.Installed=p.Latest.Version;

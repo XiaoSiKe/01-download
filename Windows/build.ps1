@@ -12,7 +12,7 @@ foreach ($lib in $libs) { $flags += "/reference:$ref\$lib.dll" }
 & $compiler @flags /target:winexe /out:out\01-Download-Windows.exe Program.cs Schedule.cs Packages.cs
 if ($LASTEXITCODE) { throw "Windows build failed" }
 if ($Test) {
-    & $compiler @flags /target:exe /main:OneFetch.Tests /out:out\Verify.exe Program.cs Schedule.cs Packages.cs Tests.cs
+    & $compiler @flags /target:exe /define:VERIFY /main:OneFetch.Tests /out:out\Verify.exe Program.cs Schedule.cs Packages.cs Tests.cs
     if ($LASTEXITCODE) { throw "Windows verification build failed" }
     Push-Location out
     try {

@@ -179,7 +179,7 @@ namespace OneFetch {
             if (Url!=StoreUrl || fi.Length>32000000) return false;
             var data=File.ReadAllBytes(file);
             bool product=Encoding.Unicode.GetString(data).Contains(StoreId) || Encoding.ASCII.GetString(data).Contains(StoreId);
-            return product && Shell.ReadPS("$s=Get-AuthenticodeSignature -LiteralPath $env:ONEFETCH_PACKAGE; if ($s.Status -eq 'Valid' -and $s.SignerCertificate.GetNameInfo('SimpleName',$false) -eq 'Microsoft Corporation') { 'valid' }",file)=="valid";
+            return product && Shell.ReadPS("$s=Get-AuthenticodeSignature -LiteralPath $env:ONEFETCH_PACKAGE; if ($s.Status -eq 'Valid' -and $s.SignerCertificate.Subject -match '(^|, )CN=Microsoft Corporation(,|$)') { 'valid' } else { Write-Error $s.Status; exit 1 }",file)=="valid";
         }
         [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet=System.Runtime.InteropServices.CharSet.Unicode, SetLastError=true)]
         static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(string path,uint access,uint share,
@@ -248,12 +248,19 @@ namespace OneFetch {
             var options=new ProcessStartInfo(exe,"-NoProfile -NonInteractive -Command \""+command+"\"") {
                 UseShellExecute=false, RedirectStandardOutput=true, RedirectStandardError=true, CreateNoWindow=true
             };
+            // Do not load PowerShell 7 modules into Windows PowerShell 5.1 on build agents.
+            options.EnvironmentVariables["PSModulePath"]=Path.Combine(Path.GetDirectoryName(exe),"Modules");
             if(file!=null) options.EnvironmentVariables["ONEFETCH_PACKAGE"]=file;
             using(var p=Process.Start(options)) {
                 var output=p.StandardOutput.ReadToEndAsync();
                 var errors=p.StandardError.ReadToEndAsync();
                 if(!p.WaitForExit(30000)) { p.Kill(); throw new IOException("系统检查超时"); }
-                if(p.ExitCode!=0)throw new IOException("系统未能查询软件包信息");
+                if(p.ExitCode!=0) {
+                    #if VERIFY
+                    Console.Error.WriteLine(errors.Result.Substring(0,Math.Min(550,errors.Result.Length)));
+                    #endif
+                    throw new IOException("系统未能查询软件包信息");
+                }
                 return output.Result.Trim();
             }
         }
