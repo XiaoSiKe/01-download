@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key><string>零一一键下载</string>
+    <key>CFBundleDisplayName</key><string>零一一键下载</string>
+    <key>CFBundleExecutable</key><string>OneFetch</string>
+    <key>CFBundleIdentifier</key><string>local.01player.Downloader</string>
+    <key>CFBundleShortVersionString</key><string>2.0</string>
+    <key>CFBundleVersion</key><string>3</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+    <key>CFBundleIconFile</key><string>Icon.icns</string>
+    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>LSUIElement</key><true/>
+    <key>LSFileQuarantineEnabled</key><true/>
+    <key>NSDownloadsFolderUsageDescription</key><string>在「下载/零一下载」保存并校验三个应用的官方安装包。</string>
+    <key>NSSystemAdministrationUsageDescription</key><string>仅在你点击更新或安装时写入已校验的应用。</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSPrincipalClass</key><string>NSApplication</string>
+</dict>
+</plist>
