@@ -1,0 +1,27 @@
+name: Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["Windows/**", "assets/Icon.ico", "assets/Mark.png", ".github/workflows/windows.yml"]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compile and verify all three downloads
+        shell: pwsh
+        run: ./Windows/build.ps1 -Test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Windows
+          path: |
+            Windows/out/01-Download-Windows.exe
+            Windows/out/*.png
+          if-no-files-found: error
+          retention-days: 7
