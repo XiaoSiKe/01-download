@@ -194,7 +194,7 @@ namespace OneFetch {
                 root.ToolTip=NameText+" · "+(Updates>0?Updates+" 款可更新":"单击展开，拖动移位");
             } else {
                 var box=Card(17,22,62);
-                box.Background=new LinearGradientBrush(Gray(27),Gray(13),55);
+                box.Background=new LinearGradientBrush(Gray(27).Color,Gray(13).Color,55);
                 var canvas=new Canvas();box.Child=canvas;Content=box;
                 var strip=new Canvas {Background=Brushes.Transparent,Cursor=Cursors.SizeAll};
                 Place(canvas,strip,0,0,244,46);Drag(strip,false);

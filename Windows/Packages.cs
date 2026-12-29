@@ -181,6 +181,24 @@ namespace OneFetch {
             bool product=Encoding.Unicode.GetString(data).Contains(StoreId) || Encoding.ASCII.GetString(data).Contains(StoreId);
             return product && Shell.ReadPS("$s=Get-AuthenticodeSignature -LiteralPath $env:ONEFETCH_PACKAGE; if ($s.Status -eq 'Valid' -and $s.SignerCertificate.GetNameInfo('SimpleName',$false) -eq 'Microsoft Corporation') { 'valid' }",file)=="valid";
         }
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet=System.Runtime.InteropServices.CharSet.Unicode, SetLastError=true)]
+        static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(string path,uint access,uint share,
+            IntPtr security,uint disposition,uint attributes,IntPtr template);
+
+        static void MarkInternetFile(string path) {
+            // .NET Framework 的普通路径校验不支持 NTFS 命名流，直接写入系统来源标记。
+            using (var handle=CreateFile(path+":Zone.Identifier",0x40000000,1,IntPtr.Zero,2,0,IntPtr.Zero)) {
+                if(handle.IsInvalid) {
+                    if(!path.StartsWith(@"\\") && new DriveInfo(Path.GetPathRoot(path)).DriveFormat=="NTFS")
+                        throw new IOException("无法保存文件来源标记");
+                    return;
+                }
+                using(var stream=new FileStream(handle,FileAccess.Write)) {
+                    var mark=Encoding.ASCII.GetBytes("[ZoneTransfer]\r\nZoneId=3\r\n");
+                    stream.Write(mark,0,mark.Length);
+                }
+            }
+        }
         public async Task<string> Download(string name,string folder,Action<string> report,CancellationToken token) {
             Directory.CreateDirectory(folder);
             string stem=name+" "+Version+(Sha==null?" Installer":IsArm?" arm64":" x64");
@@ -216,8 +234,7 @@ namespace OneFetch {
                 if(!Valid(temp))throw new IOException("安装包校验未通过");
                 token.ThrowIfCancellationRequested();
                 // 保留 Windows 对互联网下载文件的来源标记。
-                if (new DriveInfo(Path.GetPathRoot(Path.GetFullPath(temp))).DriveFormat=="NTFS")
-                    File.WriteAllText(temp+":Zone.Identifier","[ZoneTransfer]\r\nZoneId=3\r\n",Encoding.ASCII);
+                MarkInternetFile(temp);
                 var dest=candidate();
                 File.Move(temp,dest);
                 return dest;
