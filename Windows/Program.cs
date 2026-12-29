@@ -297,7 +297,14 @@ namespace OneFetch {
             LayoutPanel(false);
         }
         #if VERIFY
-        internal void RecordCheck() { last=DateTime.Now;hasChecked=true; }
+        internal string TestFolder;
+        internal bool Working => busy;
+        internal void RecordCheck() { last=DateTime.Now;hasChecked=true;result=null;foreach (var p in Items)p.State=null; }
+        internal void ClickDownload() {
+            LayoutPanel(false);
+            if(!primary.IsEnabled)throw new Exception("download button disabled");
+            primary.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
         #endif
         void Paint() {
             tray.Text=NameText+(Updates>0?" · "+Updates+" 款可更新":"");
@@ -332,11 +339,11 @@ namespace OneFetch {
             checkPending=false;
         }
         async Task Query(Product p,CancellationToken token) {
-            p.Error=null;p.State=null;p.Latest=null;
+            p.Error=null;p.State=null;p.Latest=null;p.LocalIssue=null;
             try {
-                var latest=await Package.Lookup(p,token);
-                p.Installed=await Task.Run(()=>p.LocalVersion());
-                p.Latest=latest;
+                p.Latest=await Package.Lookup(p,token);
+                try { p.Installed=await Task.Run(()=>p.LocalVersion()); }
+                catch { p.LocalIssue="无法读取本机版本，可下载后手动安装";p.Error=p.LocalIssue; }
             } catch(Exception e){p.Error=e.Message;}
         }
         async Task Fetch(Product p,CancellationToken token) {
@@ -344,9 +351,14 @@ namespace OneFetch {
                 if(p.Latest==null || last<DateTime.Now.AddMinutes(-5))await Query(p,token);
                 if(p.Latest==null)return;
                 p.Error=null;p.State="准备中";Paint();
-                if(isUpdating && !p.Eligible)return;
+                if(isUpdating && !p.Eligible){p.State=null;p.Error=p.LocalIssue;return;}
                 var source=cancel;
-                p.FilePath=await Task.Run(()=>p.Latest.Download(p.Name,Schedule.Folder,value=>Dispatcher.InvokeAsync(()=>{
+                #if VERIFY
+                var folder=TestFolder;
+                #else
+                var folder=Schedule.Folder;
+                #endif
+                p.FilePath=await Task.Run(()=>p.Latest.Download(p.Name,folder,value=>Dispatcher.InvokeAsync(()=>{
                     if(cancel==source && p.FilePath==null){p.State=value;Paint();}
                 }),token),token);
                 p.State="已下载";
@@ -369,7 +381,9 @@ namespace OneFetch {
                 }
                 result=cancel.IsCancellationRequested?"已停止":items.Any(p=>p.Error!=null)?"部分项目未完成":
                     install?"安装与更新已完成":"已备好 "+items.Length+" 个安装包";
+                #if !VERIFY
                 if(!install && !cancel.IsCancellationRequested && items.Any(p=>p.FilePath!=null))Files();
+                #endif
             } finally {
                 cancel.Dispose();cancel=null;busy=false;isUpdating=false;
                 LayoutPanel(compact);

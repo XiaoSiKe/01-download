@@ -1,5 +1,6 @@
 using System;
 using System.Windows;
+using System.Windows.Threading;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.IO;
@@ -22,6 +23,26 @@ namespace OneFetch {
             png.Frames.Add(BitmapFrame.Create(pixels));
             using(var stream=File.Create(path+".png"))png.Save(stream);
         }
+        static void ClickAndWait(Panel panel) {
+            var frame=new DispatcherFrame();
+            var timer=new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(100) };
+            var started=DateTime.UtcNow;
+            bool fired=false;
+            timer.Tick+=(sender,e)=>{
+                if(!fired) {fired=true; panel.ClickDownload();return;}
+                if(!panel.Working || (DateTime.UtcNow-started).TotalMinutes>5) {
+                    timer.Stop();frame.Continue=false;
+                }
+            };
+            timer.Start();
+            Dispatcher.PushFrame(frame);
+            Require(!panel.Working,"timeout");
+            foreach(var p in panel.Items) {
+                Require(p.FilePath!=null,p.Name+" "+p.Error);
+                Require(p.Latest.Valid(p.FilePath),p.Name+" verification");
+                Console.WriteLine("PASS "+Path.GetFileName(p.FilePath)+" "+new FileInfo(p.FilePath).Length+" bytes");
+            }
+        }
         [STAThread] public static int Main() {
             try {
                 Require(Product.Newer("2.10.0","2.9.1"),"numeric order");
@@ -34,25 +55,16 @@ namespace OneFetch {
                 Require(Package.NameFor(items[1],"4.0.0",false).EndsWith("-Windows.msi"),"AMD64");
                 string temp=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
                 try {
-                    var token=new CancellationTokenSource(TimeSpan.FromMinutes(5)).Token;
-                    Task.Run(async ()=> {
-                        foreach(var p in items) {
-                            Console.WriteLine("Checking "+p.Name);
-                            var detected=p.LocalVersion();
-                            Console.WriteLine(detected==null ? "No local copy":"Local copy detected");
-                            p.Latest=await Package.Lookup(p,token);
-                            Console.WriteLine("Official version "+p.Latest.Version);
-                            p.Installed=p.Latest.Version;
-                        }
-                        await Task.WhenAll(items.Select(async p=>{
-                            var a=await p.Latest.Download(p.Name,temp,s=>{},token);
-                            Require(p.Latest.Valid(a),p.Name+" verification");
-                            var b=await p.Latest.Download(p.Name,temp,s=>{},token);
-                            Require(a==b,"cache hit");
-                            Console.WriteLine("PASS "+Path.GetFileName(a)+" "+new FileInfo(a).Length+" bytes");
-                        }));
-                        Require(Directory.GetFiles(temp).Length==3,"three distinct downloads");
-                    }).GetAwaiter().GetResult();
+                    panel.TestFolder=temp;
+                    ClickAndWait(panel);
+                    Require(Directory.GetFiles(temp).Length==3,"one click must save exactly three files");
+                    var originals=items.Select(p=>File.GetLastWriteTimeUtc(p.FilePath)).ToArray();
+                    panel.RecordCheck();
+                    ClickAndWait(panel);
+                    Require(Directory.GetFiles(temp).Length==3,"cache reuse");
+                    Require(originals.SequenceEqual(items.Select(p=>File.GetLastWriteTimeUtc(p.FilePath))),"no rewrite");
+                    Console.WriteLine("PASS actual WPF button, three files, second click reuses the same files");
+                    foreach(var p in items)p.Installed=p.Latest.Version;
                     panel.RecordCheck();
                     Require(panel.Updates==0,"current");
                     Render(panel,false,"windows"); Render(panel,true,"windows-orb");

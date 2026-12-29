@@ -24,10 +24,10 @@ namespace OneFetch {
             new Product(2, "ChatGPT")
         };
         public string Home => Repo == null ? "https://chatgpt.com/download/" : "https://github.com/" + Repo + "/releases/latest";
-        public string Installed, Error, State, FilePath;
+        public string Installed, Error, State, FilePath, LocalIssue;
         public Package Latest;
-        public bool Update => Installed != null && Latest != null && Newer(Latest.Version, Installed);
-        public bool Eligible => Latest != null && (Installed == null || Update);
+        public bool Update => LocalIssue == null && Installed != null && Latest != null && Newer(Latest.Version, Installed);
+        public bool Eligible => LocalIssue == null && Latest != null && (Installed == null || Update);
         public static bool Newer(string next, string old) {
             Version a, b;
             if (!Version.TryParse(next, out a) || !Version.TryParse(old, out b)) return false;
